@@ -1,8 +1,0 @@
-{
-  "versionEndpoint": "https://clientsettings.roblox.com/v2/client-version/WebClientApp",
-  "applicationSettingsEndpoint": "https://clientsettingscdn.roblox.com/v2/settings/application/WebClientApp",
-  "fetchedAt": "2026-12-17T16:41:32.324122Z",
-  "versionMatchesArchive": false,
-  "clientVersionError": null,
-  "applicationSettingsError": null
-}
