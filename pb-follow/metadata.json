@@ -1,0 +1,6 @@
+{
+  "name": "PlayBridge for iPad",
+  "description": "Convert the Roblox Public Web Play Join extension into a single smart bookmarklet for iPad Safari without App Store access.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
