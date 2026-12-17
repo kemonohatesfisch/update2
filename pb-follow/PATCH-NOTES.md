@@ -29,3 +29,11 @@ The supplied log shows Roblox requesting `stub.js?src=https://setup.rbxcdn.com`,
 ## Limitation
 
 This does not guarantee Roblox Web Play support on a given iPadOS/Safari version. If Safari is terminated by operating-system memory pressure, JavaScript cannot intercept the termination; persistent logs may only show the last event saved before it happened.
+
+## v2.2 worker-isolation tester
+
+- Keeps Roblox's original `stub.js?src=...` Worker URL unchanged; no Blob bootstrap and no `importScripts()` indirection.
+- Observes Roblox worker construction and reports detailed worker error fields (message, filename, line, column) and message errors.
+- Keeps the main-window join XHR interception and existing diagnostic HUD/log persistence.
+- This is an isolation build: because it does not inject the join patch into workers, join requests originating only inside a worker may not be rewritten. The test is intended to determine whether the prior Blob worker bootstrap was breaking WebClient worker startup/resource resolution.
+- No real iPad/Safari run has been performed by the build process; test on the iPad and share the new HUD logs.

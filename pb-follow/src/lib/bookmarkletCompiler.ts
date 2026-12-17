@@ -1033,50 +1033,46 @@ ${workerDiagCode}
 
   installJoinPatch(window);
 
+  /* Diagnostic isolation build: preserve Roblox's original worker URL.
+     The previous Blob bootstrap changed self.location.href inside the worker,
+     which WebClient.js uses as its resource base. Observe workers without
+     rewriting their URL or injecting code into their execution context. */
   const NativeWorker = window.Worker;
   if (typeof NativeWorker === "function") {
-    const workerUrls = new Set();
+    let observedRobloxWorkers = 0;
     window.Worker = class extends NativeWorker {
       constructor(url, options) {
-        let originalStubUrl = null;
-        let workerSearch = "";
+        let isRobloxStub = false;
+        let workerLabel = "";
         try {
           const stub = new URL(String(url), location.href);
           const srcValue = stub.searchParams.get("src");
           const source = srcValue ? new URL(srcValue) : null;
-          const isRobloxStub = stub.origin === location.origin && stub.pathname.endsWith("/assets/webclient/stub.js");
-          const isSetupCdn = source && source.protocol === "https:" && source.origin === "https://setup.rbxcdn.com" && (source.pathname === "/" || /^\\/webclient\\/[^/]+\\/WebClient\\.js$/.test(source.pathname));
-          const isPthread = !options || !options.name || options.name === "em-pthread";
-          if (isRobloxStub && isSetupCdn && isPthread) {
-            originalStubUrl = stub.href;
-            workerSearch = stub.search + stub.hash;
-            pushLog("Matched Roblox stub worker; src=" + source.origin + source.pathname);
-          }
+          isRobloxStub = stub.origin === location.origin && stub.pathname.endsWith("/assets/webclient/stub.js") &&
+            source && source.protocol === "https:" && source.origin === "https://setup.rbxcdn.com" &&
+            /^\\/webclient\\/[^/]+\\/WebClient\\.js$/.test(source.pathname);
+          workerLabel = options && options.name ? String(options.name) : "unnamed";
+          if (isRobloxStub) pushLog("Roblox worker requested; name=" + workerLabel + "; original URL preserved");
         } catch (e) {}
-        if (!originalStubUrl) {
-          super(url, options);
-          return;
-        }
-        const bootstrap = "try { (" + installJoinPatch.toString() + ")(self); } catch (e) { try { const c = new BroadcastChannel('rblx_pb_diag'); c.postMessage('Worker hook exception: ' + (e && e.message ? e.message : String(e))); } catch (_) {} }\\nimportScripts(" + JSON.stringify(originalStubUrl) + ");";
-        const blobBaseUrl = URL.createObjectURL(new Blob([bootstrap], { type: "text/javascript" }));
-        const blobUrl = blobBaseUrl + workerSearch;
-        try {
-          super(blobUrl, options);
-          workerUrls.add(blobBaseUrl);
-          this.addEventListener("error", function (event) { pushLog("Worker error: " + String(event && event.message || "unknown"), true); });
-          this.addEventListener("messageerror", function () { pushLog("Worker messageerror", true); });
-          pushLog("Wrapped em-pthread worker #" + workerUrls.size + " using original stub bootstrap");
-        } catch (err) {
-          URL.revokeObjectURL(blobBaseUrl);
-          pushLog("Worker err: " + (err && err.message ? err.message : String(err)));
-          throw err;
+        super(url, options);
+        if (isRobloxStub) {
+          observedRobloxWorkers++;
+          const workerNumber = observedRobloxWorkers;
+          this.addEventListener("error", function (event) {
+            const details = event ?
+              " message=" + String(event.message || "") +
+              " filename=" + String(event.filename || "") +
+              " line=" + String(event.lineno || 0) +
+              " col=" + String(event.colno || 0) : " no-event";
+            pushLog("Roblox worker #" + workerNumber + " error:" + details, true);
+          });
+          this.addEventListener("messageerror", function () {
+            pushLog("Roblox worker #" + workerNumber + " messageerror", true);
+          });
+          pushLog("Observed Roblox worker #" + workerNumber + " without URL rewrite");
         }
       }
     };
-    window.addEventListener("pagehide", function () {
-      for (const u of workerUrls) URL.revokeObjectURL(u);
-      workerUrls.clear();
-    }, { once: true });
   }
 
   function wrapExitCallback(cb) {
